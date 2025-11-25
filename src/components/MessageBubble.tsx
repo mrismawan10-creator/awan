@@ -55,13 +55,20 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
                 responseData = JSON.parse(res);
                 console.log("TTS Parsed Data:", responseData);
 
-                // Extract audio URL from various possible fields
-                audioUrl = responseData.url || responseData.audio_url || responseData.audioUrl || responseData.output || "";
+                // Handle array response format: [{"url": "...", "path": "..."}]
+                if (Array.isArray(responseData) && responseData.length > 0) {
+                    const firstItem = responseData[0];
+                    audioUrl = firstItem.url || firstItem.audio_url || firstItem.audioUrl || "";
+                }
+                // Handle object response format: {"url": "...", "output": "..."}
+                else if (typeof responseData === 'object') {
+                    audioUrl = responseData.url || responseData.audio_url || responseData.audioUrl || responseData.output || "";
 
-                // If output/message/text is a URL, use it as audio URL
-                const possibleUrl = responseData.output || responseData.message || responseData.text || "";
-                if (possibleUrl && (possibleUrl.startsWith('http://') || possibleUrl.startsWith('https://'))) {
-                    audioUrl = possibleUrl;
+                    // If output/message/text is a URL, use it as audio URL
+                    const possibleUrl = responseData.output || responseData.message || responseData.text || "";
+                    if (possibleUrl && (possibleUrl.startsWith('http://') || possibleUrl.startsWith('https://'))) {
+                        audioUrl = possibleUrl;
+                    }
                 }
             } catch {
                 // If JSON parsing fails, check if response is a URL
@@ -125,17 +132,52 @@ export default function MessageBubble({ message }: MessageBubbleProps) {
                         {message.timestamp}
                     </p>
 
-                    {/* TTS Button for AI messages without voice */}
-                    {message.sender === "agent" && !message.voiceUrl && (
+                    {/* Action Buttons */}
+                    <div className="flex items-center">
+                        {/* Copy Button */}
                         <button
-                            onClick={handleTextToSpeech}
-                            disabled={isLoadingAudio}
-                            className="ml-2 p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors disabled:opacity-50"
-                            title="Convert to voice note"
+                            onClick={() => {
+                                navigator.clipboard.writeText(message.text);
+                                toast.success("Copied to clipboard!");
+                            }}
+                            className={`ml-2 p-1 rounded-full transition-colors ${message.sender === "user"
+                                ? "hover:bg-white/20 text-blue-100"
+                                : "hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400"
+                                }`}
+                            title="Copy text"
                         >
-                            <Volume2 className={`w-4 h-4 ${isLoadingAudio ? 'animate-pulse' : ''}`} />
+                            <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                className="w-4 h-4"
+                            >
+                                <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+                                <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+                            </svg>
                         </button>
-                    )}
+
+                        {/* TTS Button for messages without voice */}
+                        {!message.voiceUrl && (
+                            <button
+                                onClick={handleTextToSpeech}
+                                disabled={isLoadingAudio}
+                                className={`ml-1 p-1 rounded-full transition-colors disabled:opacity-50 ${message.sender === "user"
+                                    ? "hover:bg-white/20 text-blue-100"
+                                    : "hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400"
+                                    }`}
+                                title="Convert to voice note"
+                            >
+                                <Volume2 className={`w-4 h-4 ${isLoadingAudio ? 'animate-pulse' : ''}`} />
+                            </button>
+                        )}
+                    </div>
                 </div>
             </div>
         </div>
